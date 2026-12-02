@@ -108,9 +108,13 @@ test.describe('Ferricade brand motion (sign-in intro, loader & sidebar reveal)',
     await page.addInitScript(() => {
       localStorage.setItem('ferricade.sidebar.pinned', 'false')
     })
-    await page.mouse.move(500, 500)
     await page.goto('/devices')
     await expect(page.getByRole('heading', { level: 1, name: 'Devices' })).toBeVisible()
+    // Park the pointer outside the sidebar only now: on Linux Chromium a move made before
+    // goto is lost and the new page starts with the pointer at (0,0), inside the sidebar,
+    // where React never fires the aside's pointerenter (the loader was swapped out under it),
+    // so the hover below would not count as entering and the sidebar would never expand.
+    await page.mouse.move(500, 500)
 
     const header = page.locator('[data-slot="sidebar-header"]')
     const fMark = header.locator('[data-brand-logo="f-mark"]')

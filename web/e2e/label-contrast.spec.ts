@@ -27,9 +27,18 @@ for (const palette of PALETTES) {
         }
         await expect(page.locator('h1')).toBeVisible()
         await page.evaluate(
-          ({ palette, theme }) => {
+          async ({ palette, theme }) => {
             document.documentElement.dataset.palette = palette
             document.documentElement.dataset.theme = theme
+            // Labels use transition-colors: wait until the switch has settled, or axe can
+            // measure a colour part-way between the two themes (seen on slow CI runners).
+            // getAnimations() flushes style first, so it includes the transitions just started.
+            await Promise.all(
+              document
+                .getAnimations()
+                .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+                .map((a) => a.finished.catch(() => undefined)),
+            )
           },
           { palette, theme },
         )
