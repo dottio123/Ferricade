@@ -21,7 +21,8 @@ test.describe('Ferricade brand logos', () => {
     await expect(wordmark).toHaveAttribute('data-brand-variant', 'flat')
     await expect(wordmark).toHaveRole('img')
     await expect(wordmark).toHaveAccessibleName('Ferricade')
-    await expect(fMark).toHaveCount(0)
+    await expect(fMark).toBeHidden()
+    await expect(fMark).toHaveAttribute('aria-hidden', 'true')
 
     await page.getByRole('button', { name: 'Unpin sidebar' }).click()
     await page.mouse.move(500, 500)
@@ -32,11 +33,12 @@ test.describe('Ferricade brand logos', () => {
     await expect(fMark).toHaveAttribute('data-brand-variant', 'flat')
     await expect(fMark).toHaveRole('img')
     await expect(fMark).toHaveAccessibleName('Ferricade')
-    await expect(wordmark).toHaveCount(0)
+    await expect(wordmark).toBeHidden()
+    await expect(wordmark).toHaveAttribute('aria-hidden', 'true')
 
     await page.mouse.move(20, 120)
     await expect(wordmark).toBeVisible()
-    await expect(fMark).toHaveCount(0)
+    await expect(fMark).toBeHidden()
   })
 
   test('rust tip keeps brand rust (#B7410E light, #D65C26 dark) in both Ferricade and Ocean palettes', async ({
@@ -114,12 +116,12 @@ test.describe('Ferricade brand logos', () => {
     const signInLogo = page.getByRole('img', { name: 'Ferricade' })
     await expect(signInLogo).toBeVisible()
     await expect(signInLogo).toHaveAttribute('data-brand-variant', 'rust')
-    await expect(signInLogo.locator('[data-brand-part="rust-detail"]')).toBeVisible()
-    await expect(signInLogo.locator('[data-brand-part="rust-fallback"]')).toBeHidden()
+    await expect(signInLogo.locator('[data-brand-part="rust-detail"]').first()).toBeVisible()
+    await expect(signInLogo.locator('[data-brand-part="rust-fallback"]').first()).toBeHidden()
 
     await page.setViewportSize({ width: 320, height: 640 })
-    await expect(signInLogo.locator('[data-brand-part="rust-detail"]')).toBeHidden()
-    await expect(signInLogo.locator('[data-brand-part="rust-fallback"]')).toBeVisible()
+    await expect(signInLogo.locator('[data-brand-part="rust-detail"]').first()).toBeHidden()
+    await expect(signInLogo.locator('[data-brand-part="rust-fallback"]').first()).toBeVisible()
 
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/')

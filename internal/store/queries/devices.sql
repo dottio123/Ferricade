@@ -26,7 +26,10 @@ UPDATE devices
 SET hostname = sqlc.arg(hostname), os = sqlc.arg(os), cpu = sqlc.arg(cpu),
     memory = sqlc.arg(memory), client_version = sqlc.arg(client_version),
     username = sqlc.arg(username), presets = sqlc.arg(presets), updated_at = now()
-WHERE id = sqlc.arg(id) AND uuid = sqlc.arg(uuid) AND state IN ('pending', 'approved');
+WHERE id = sqlc.arg(id) AND uuid = sqlc.arg(uuid) AND state IN ('pending', 'approved')
+  AND (hostname, os, cpu, memory, client_version, username, presets)
+      IS DISTINCT FROM (sqlc.arg(hostname), sqlc.arg(os), sqlc.arg(cpu), sqlc.arg(memory),
+                        sqlc.arg(client_version), sqlc.arg(username), sqlc.arg(presets));
 
 -- name: OpenUUIDMismatchAlert :one
 -- Returns no row when the device already has an open uuid_mismatch alert.

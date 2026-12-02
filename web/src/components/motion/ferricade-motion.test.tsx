@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FerricadeIntro } from './ferricade-intro'
 import { FerricadeLoader } from './ferricade-loader'
@@ -46,7 +46,7 @@ describe('FerricadeLoader', () => {
     expect(svg?.querySelector('.fx-ink')).not.toBeNull()
   })
 
-  it('defines motion rules in motion.css with --brand-ink, fixed kit rust hexes, and reduced-motion override', () => {
+  it('defines 1.2x intro motion rules in motion.css with --brand-ink, fixed kit rust hexes, and immediate reduced-motion settle', () => {
     const indexCss = readFileSync(indexCssPath, 'utf-8')
     expect(indexCss).toMatch(/@import\s+['"]\.\/motion\.css['"];/)
 
@@ -58,72 +58,67 @@ describe('FerricadeLoader', () => {
     expect(css).toMatch(/--fx-glow:\s*#f08a4a/i)
     expect(css).toMatch(/--fx-glow:\s*#f5ae78/i)
     expect(css).not.toMatch(/--fx-(?:rim|face|warm|bright|dark|pit|flake|glow):\s*var\(--primary/)
+    // Intro speeds scaled by ~1/1.2 (e.g. 1.3s -> 1.08s, 0.9s -> 0.75s, 3.3s ptr delay -> 2.75s)
+    expect(css).toMatch(/\.fx\s+\.fi-w[\s\S]*animation-duration:\s*1\.08s/)
+    expect(css).toMatch(/\.fx\s+\.fi-body\s*\{[\s\S]*0\.75s/)
+    expect(css).toMatch(/\.fx\s+\.fi-p\s*\{[\s\S]*2\.75s/)
     expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/)
-    expect(css).toMatch(/\.fx\s+\.fi-f[\s\S]*fx-in\s+0\.6s\s+ease\s+both\s*!important/)
+    expect(css).toMatch(/\.fx\s+\.fi-f[\s\S]*animation:\s*none\s*!important/)
   })
 })
 
 describe('FerricadeIntro', () => {
-  it('renders full-page intro with no inline styles and completes after full animation', () => {
-    vi.useFakeTimers()
-    const onComplete = vi.fn()
-    const { container } = render(<FerricadeIntro onComplete={onComplete} />)
+  it('renders inline rust intro with no inline styles and does not intercept keystrokes or clicks', () => {
+    const { container } = render(<FerricadeIntro />)
 
-    expect(screen.getByRole('img', { name: 'Ferricade' })).toBeInTheDocument()
-    expect(container.querySelector('[data-slot="brand-intro"]')).not.toBeNull()
+    const slot = container.querySelector('[data-slot="brand-intro"]') as HTMLElement
+    expect(slot).not.toBeNull()
+    expect(slot.className).not.toContain('fixed')
+    expect(slot).toHaveAttribute('data-motion', 'animated')
+
+    const logo = screen.getByRole('img', { name: 'Ferricade' })
+    expect(logo).toHaveAttribute('data-brand-variant', 'rust')
+    expect(logo.querySelector('[data-brand-part="rust-detail"]')).not.toBeNull()
+    expect(logo.querySelector('[data-brand-part="rust-fallback"]')).not.toBeNull()
     expect(container.querySelector('style')).toBeNull()
     expect(container.querySelector('[style]')).toBeNull()
 
-    act(() => {
-      vi.advanceTimersByTime(4500)
-    })
-    expect(onComplete).not.toHaveBeenCalled()
-
-    act(() => {
-      vi.advanceTimersByTime(1000)
-    })
-    expect(onComplete).toHaveBeenCalledTimes(1)
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+    expect(window.dispatchEvent(esc)).toBe(true)
+    const charKey = new KeyboardEvent('keydown', { key: 'a', cancelable: true })
+    expect(window.dispatchEvent(charKey)).toBe(true)
+    fireEvent.click(slot)
+    expect(container.querySelector('[data-slot="brand-intro"]')).not.toBeNull()
   })
 
-  it('skips immediately on click', () => {
-    vi.useFakeTimers()
-    const onComplete = vi.fn()
-    const { container } = render(<FerricadeIntro onComplete={onComplete} />)
-
-    const overlay = container.querySelector('[data-slot="brand-intro"]') as HTMLElement
-    fireEvent.click(overlay)
-    expect(onComplete).toHaveBeenCalledTimes(1)
-  })
-
-  it('skips immediately on non-modifier key press and ignores bare modifiers / shortcuts', () => {
-    vi.useFakeTimers()
-    const onComplete = vi.fn()
-    render(<FerricadeIntro onComplete={onComplete} />)
-
-    fireEvent.keyDown(window, { key: 'Shift' })
-    fireEvent.keyDown(window, { key: 'r', ctrlKey: true })
-    expect(onComplete).not.toHaveBeenCalled()
-
-    const ev = new KeyboardEvent('keydown', { key: ' ', cancelable: true })
-    const notCancelled = window.dispatchEvent(ev)
-    expect(notCancelled).toBe(false)
-    expect(onComplete).toHaveBeenCalledTimes(1)
-  })
-
-  it('completes on the short static-fade schedule when prefers-reduced-motion is reduce', () => {
+  it('renders settled rust Wordmark immediately when prefers-reduced-motion is reduce', () => {
     stubReducedMotion(true)
-    vi.useFakeTimers()
-    const onComplete = vi.fn()
-    render(<FerricadeIntro onComplete={onComplete} />)
+    const { container } = render(<FerricadeIntro />)
 
-    act(() => {
-      vi.advanceTimersByTime(700)
-    })
-    expect(onComplete).not.toHaveBeenCalled()
+    const slot = container.querySelector('[data-slot="brand-intro"]') as HTMLElement
+    expect(slot).not.toBeNull()
+    expect(slot).toHaveAttribute('data-motion', 'reduced')
 
-    act(() => {
-      vi.advanceTimersByTime(800)
-    })
-    expect(onComplete).toHaveBeenCalledTimes(1)
+    const logo = screen.getByRole('img', { name: 'Ferricade' })
+    expect(logo).toHaveAttribute('data-brand-logo', 'wordmark')
+    expect(logo).toHaveAttribute('data-brand-variant', 'rust')
+    expect(container.querySelector('.fx-ring')).toBeNull()
+    expect(container.querySelector('.fi-rip')).toBeNull()
+  })
+})
+
+describe('sidebar reveal CSS', () => {
+  it('defines 30% feathered mask sweep, 25ms/row cascade, anchored F mark, and reduced-motion fallback', () => {
+    const css = readFileSync(indexCssPath, 'utf-8')
+    expect(css).toMatch(/\.sidebar-fmark\s*\{[\s\S]*left:\s*1rem/)
+    expect(css).toMatch(/\.sidebar-wordmark\s*\{[\s\S]*left:\s*1rem/)
+    expect(css).toMatch(/43\.478%[\s\S]*56\.522%/)
+    expect(css).toMatch(/mask-size:\s*230%\s+100%/)
+    expect(css).toMatch(
+      /\.sidebar-label[\s\S]*calc\(55ms\s*\+\s*var\(--sb-row,\s*0\)\s*\*\s*25ms\)/,
+    )
+    expect(css).toMatch(/\[data-sidebar-row='0'\]/)
+    expect(css).toMatch(/\[data-sidebar-row='9'\]/)
+    expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*\.sidebar-wordmark/)
   })
 })

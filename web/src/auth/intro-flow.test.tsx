@@ -1,5 +1,5 @@
 import { createMemoryHistory } from '@tanstack/react-router'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,7 +10,6 @@ import { createMockDB } from '../mocks/db'
 import { createMockApi } from '../mocks/handlers'
 import type { Env } from '../mocks/route'
 import { createAppRouter } from '../router'
-import { INTRO_FLAG_KEY, setIntroFlag } from './intro-flag'
 import { installSessionHandlers } from './unauthorized'
 
 vi.setConfig({ testTimeout: 15_000 })
@@ -70,7 +69,7 @@ describe('intro and boot loader integration', () => {
     expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull()
   })
 
-  it('plays the intro once after password sign-in, clears the flag, and skips on reload', async () => {
+  it('plays the intro inline on /sign-in and goes straight to Command Center without a post-sign-in overlay', async () => {
     renderApp('/sign-in', {
       mock: '?mock-session=optional',
       session: (env) => {
@@ -78,31 +77,20 @@ describe('intro and boot loader integration', () => {
       },
     })
     await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    const intro = document.querySelector('[data-slot="brand-intro"]')
+    expect(intro).not.toBeNull()
+    expect(intro?.closest('main')).not.toBeNull()
 
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'alex' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: DEMO.password } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    await vi.waitFor(() => {
-      expect(document.querySelector('[data-slot="brand-intro"]')).not.toBeNull()
-    })
-    expect(sessionStorage.getItem(INTRO_FLAG_KEY)).toBeNull()
-
-    fireEvent.keyDown(window, { key: 'Escape' })
-    await vi.waitFor(() => {
-      expect(document.querySelector('[data-slot="brand-intro"]')).toBeNull()
-    })
-    expect(document.activeElement).toBe(document.body)
-
-    // Simulated reload: new router/queryClient with same sessionStorage does not replay intro.
-    cleanup()
-    renderApp('/')
     expect(await screen.findByRole('heading', { level: 1, name: 'Command Center' })).toBeVisible()
     expect(document.querySelector('[data-slot="brand-intro"]')).toBeNull()
+    expect(sessionStorage.length).toBe(0)
   })
 
-  it('clears a stale intro flag when /sign-in mounts and sets it on OIDC click', async () => {
-    setIntroFlag()
+  it('renders inline intro on /sign-in with OIDC enabled without writing sessionStorage', async () => {
     renderApp('/sign-in', {
       mock: '?mock-oidc=on',
       session: (env) => {
@@ -110,15 +98,11 @@ describe('intro and boot loader integration', () => {
       },
     })
     await screen.findByRole('heading', { level: 1, name: 'Sign in' })
-    await vi.waitFor(() => {
-      expect(sessionStorage.getItem(INTRO_FLAG_KEY)).toBeNull()
-    })
+    expect(document.querySelector('[data-slot="brand-intro"]')).not.toBeNull()
 
     const oidcLink = await screen.findByRole('link', { name: 'Sign in with Authentik' })
     oidcLink.addEventListener('click', (e) => e.preventDefault())
-    act(() => {
-      fireEvent.click(oidcLink)
-    })
-    expect(sessionStorage.getItem(INTRO_FLAG_KEY)).toBe('1')
+    fireEvent.click(oidcLink)
+    expect(sessionStorage.length).toBe(0)
   })
 })

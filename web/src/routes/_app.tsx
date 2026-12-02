@@ -70,8 +70,6 @@ import { UserAvatar } from '../components/user-avatar'
 import { AboutDialog } from '../components/about/about-dialog'
 import { FMark } from '../components/brand/f-mark'
 import { Wordmark } from '../components/brand/wordmark'
-import { clearIntroFlag, readIntroFlag } from '../auth/intro-flag'
-import { FerricadeIntro } from '../components/motion/ferricade-intro'
 
 // ?device=<id> on any signed-in page opens the device panel over it
 // (DevicePanel below; DeviceLink sets it). Every page inherits it;
@@ -120,6 +118,7 @@ interface ProfileMenuProps {
   tooltipOpen?: boolean
   onTooltipOpenChange?: (open: boolean) => void
   onCloseAutoFocus?: (event: Event) => void
+  rowIndex?: number
 }
 
 function ProfileMenu({
@@ -134,6 +133,7 @@ function ProfileMenu({
   tooltipOpen,
   onTooltipOpenChange,
   onCloseAutoFocus,
+  rowIndex,
 }: ProfileMenuProps) {
   const displayName = me?.user.display_name || me?.user.username || 'User'
   const role = me?.user.role || 'admin'
@@ -144,6 +144,7 @@ function ProfileMenu({
       variant="ghost"
       aria-label={`Profile: ${displayName}`}
       data-sidebar-focus="profile"
+      data-sidebar-row={rowIndex}
       className={cn(
         'flex items-center rounded-md transition-colors hover:bg-muted text-foreground focus-visible:ring-2 focus-visible:ring-ring select-none w-full justify-between px-3 py-1.5 h-auto text-left short:py-1 overflow-hidden',
       )}
@@ -340,11 +341,6 @@ function AppShell() {
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false)
   const [paletteOpen, setPaletteOpen] = React.useState(false)
   const [aboutOpen, setAboutOpen] = React.useState(false)
-  const [showIntro, setShowIntro] = React.useState(() => readIntroFlag())
-
-  React.useEffect(() => {
-    if (showIntro) clearIntroFlag()
-  }, [showIntro])
 
   const { theme: currentTheme, setTheme } = useThemeSwitch()
 
@@ -565,48 +561,50 @@ function AppShell() {
             <div className="flex flex-col flex-1 min-h-0">
               <div
                 data-slot="sidebar-header"
-                className={cn(
-                  'flex h-[var(--app-header-h,3.5rem)] shrink-0 items-center border-b border-border px-3 overflow-hidden',
-                  collapsed ? 'justify-center' : 'justify-between',
-                )}
+                className="relative flex h-[var(--app-header-h,3.5rem)] shrink-0 items-center justify-end border-b border-border px-3 overflow-hidden"
               >
-                {collapsed ? (
-                  <FMark variant="flat" className="h-6 w-auto sidebar-mark-enter" />
-                ) : (
-                  <>
-                    <Wordmark variant="flat" className="h-6 w-auto pl-1 sidebar-reveal" />
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            const nextPinned = !pinned
-                            setPinned(nextPinned)
-                            setAutoExpanded(!nextPinned)
-                            try {
-                              window.localStorage.setItem(
-                                'ferricade.sidebar.pinned',
-                                String(nextPinned),
-                              )
-                            } catch {
-                              // Storage is optional; the in-memory setting still works.
-                            }
-                          }}
-                          aria-pressed={pinned}
-                          aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar'}
-                          data-sidebar-focus="pin"
-                          className="h-8 w-8 p-0 text-muted-foreground shrink-0 sidebar-reveal"
-                        >
-                          <PinIcon className="size-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="right">
-                        {pinned ? 'Unpin sidebar' : 'Pin sidebar'}
-                      </TooltipContent>
-                    </Tooltip>
-                  </>
+                <FMark
+                  variant="flat"
+                  decorative={!collapsed}
+                  className={cn('sidebar-fmark', !collapsed && 'sidebar-fmark-collapsed')}
+                />
+                <Wordmark
+                  variant="flat"
+                  decorative={collapsed}
+                  className={cn('sidebar-wordmark', collapsed && 'sidebar-wordmark-collapsed')}
+                />
+                {!collapsed && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          const nextPinned = !pinned
+                          setPinned(nextPinned)
+                          setAutoExpanded(!nextPinned)
+                          try {
+                            window.localStorage.setItem(
+                              'ferricade.sidebar.pinned',
+                              String(nextPinned),
+                            )
+                          } catch {
+                            // Storage is optional; the in-memory setting still works.
+                          }
+                        }}
+                        aria-pressed={pinned}
+                        aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar'}
+                        data-sidebar-focus="pin"
+                        className="h-8 w-8 p-0 text-muted-foreground shrink-0 sidebar-reveal"
+                      >
+                        <PinIcon className="size-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">
+                      {pinned ? 'Unpin sidebar' : 'Pin sidebar'}
+                    </TooltipContent>
+                  </Tooltip>
                 )}
               </div>
 
@@ -615,7 +613,7 @@ function AppShell() {
                 className="flex-1 p-2 short:p-1.5 overflow-y-auto overflow-x-hidden"
               >
                 <ul className="flex flex-col gap-1 short:gap-0.5">
-                  {navItems.map((item) => {
+                  {navItems.map((item, index) => {
                     const Icon = item.icon
                     const content = (
                       <Link
@@ -655,7 +653,7 @@ function AppShell() {
                     )
 
                     return (
-                      <li key={item.to}>
+                      <li key={item.to} data-sidebar-row={index}>
                         <Tooltip
                           open={collapsed && openSidebarTooltip === item.to}
                           onOpenChange={(open) => setOpenSidebarTooltip(open ? item.to : null)}
@@ -686,6 +684,7 @@ function AppShell() {
                     type="button"
                     aria-label={collapsed ? 'About' : undefined}
                     data-sidebar-focus="about"
+                    data-sidebar-row={navItems.length}
                     onClick={() => setAboutOpen(true)}
                     className="flex items-center gap-3 rounded-md px-4 py-2 short:py-1 text-left text-xs transition-colors text-muted-foreground hover:bg-muted hover:text-foreground overflow-hidden whitespace-nowrap"
                   >
@@ -714,6 +713,7 @@ function AppShell() {
                       to="/settings"
                       aria-label={collapsed ? 'System Settings' : undefined}
                       data-sidebar-focus="settings"
+                      data-sidebar-row={navItems.length + 1}
                       activeProps={{
                         className: 'bg-nav-active text-nav-active-foreground font-medium',
                       }}
@@ -740,6 +740,7 @@ function AppShell() {
 
               <ProfileMenu
                 collapsed={collapsed}
+                rowIndex={navItems.length + (isUser ? 1 : 2)}
                 me={me}
                 currentTheme={currentTheme}
                 setTheme={setTheme}
@@ -936,7 +937,6 @@ function AppShell() {
         <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
         <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       </div>
-      {showIntro && <FerricadeIntro onComplete={() => setShowIntro(false)} />}
     </div>
   )
 }

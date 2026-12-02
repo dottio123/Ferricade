@@ -142,14 +142,11 @@ describe('the appearance cache (B1)', () => {
     expect(await rules('public/theme.js', "void fetch('/x')\n")).toContain('no-restricted-globals')
   })
 
-  it('lets src/auth/intro-flag.ts use sessionStorage only, and nothing else of the list', async () => {
+  it('forbids sessionStorage in sign-in callers now that the intro flag is gone', async () => {
     expect(
-      await rules('src/auth/intro-flag.ts', "void window.sessionStorage.getItem('x')\n"),
-    ).toEqual([])
-    expect(await rules('src/auth/intro-flag.ts', "void localStorage.getItem('x')\n")).toContain(
-      'no-restricted-globals',
-    )
-    expect(await rules('src/auth/intro-flag.ts', "void fetch('/x')\n")).toContain(
+      await rules('src/routes/sign-in/index.tsx', "void window.sessionStorage.getItem('x')\n"),
+    ).toContain('no-restricted-properties')
+    expect(await rules('src/auth/signIn.ts', "void sessionStorage.getItem('x')\n")).toContain(
       'no-restricted-globals',
     )
   })

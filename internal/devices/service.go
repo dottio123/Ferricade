@@ -53,6 +53,18 @@ const (
 // dropAuditEvery is the least time between two device.enroll_dropped events.
 const dropAuditEvery = 10 * time.Minute
 
+const (
+	sysinfoRefreshInterval = 15 * time.Minute
+	sysinfoAskCooldown     = 3 * time.Minute
+	sysinfoStateMaxAge     = 24 * time.Hour
+	sysinfoSweepInterval   = time.Hour
+)
+
+type sysinfoTimes struct {
+	lastReceived time.Time
+	lastAsked    time.Time
+}
+
 // Beater records a heartbeat in the online tracker.
 type Beater interface {
 	Beat(rustdeskID string, conns []int32)
@@ -73,8 +85,10 @@ type Service struct {
 	// GroupPlacement runs within the approval transaction; the app wires the rules service.
 	GroupPlacement func(context.Context, *db.Queries, string) ([]uuid.UUID, string, error)
 
-	mu       sync.Mutex
-	lastDrop time.Time // when device.enroll_dropped was last written
+	mu               sync.Mutex
+	lastDrop         time.Time // when device.enroll_dropped was last written
+	sysinfo          map[uuid.UUID]sysinfoTimes
+	lastSysinfoSweep time.Time
 }
 
 func (s *Service) logger() *slog.Logger {
@@ -95,20 +109,28 @@ func (s *Service) Heartbeat(ctx context.Context, serverID uuid.UUID, hb wire.Hea
 // HeartbeatWithDeviceID returns the accepted device ID for other heartbeat work.
 func (s *Service) HeartbeatWithDeviceID(ctx context.Context, serverID uuid.UUID, hb wire.HeartbeatRequest, ip netip.Addr) (wire.HeartbeatResponse, uuid.UUID, error) {
 	var (
-		resp     wire.HeartbeatResponse
-		trusted  bool
-		enrolled bool
-		deviceID uuid.UUID
+		resp          wire.HeartbeatResponse
+		trusted       bool
+		enrolled      bool
+		hasSysinfo    bool
+		pruneDeviceID uuid.UUID
+		deviceID      uuid.UUID
 	)
 	err := store.Tx(ctx, s.Pool, func(q *db.Queries) error {
 		d, ok, newlyEnrolled, err := s.identify(ctx, q, serverID, hb.ID, hb.UUID, ip)
-		if err != nil || !ok {
+		if err != nil {
 			return err
+		}
+		if !ok {
+			if d.ID != uuid.Nil && (d.State == StateRejected || d.State == StateArchived) {
+				pruneDeviceID = d.ID
+			}
+			return nil
 		}
 		trusted = true
 		enrolled = newlyEnrolled
 		deviceID = d.ID
-		resp.Sysinfo = !d.HasSysinfo
+		hasSysinfo = d.HasSysinfo
 		return nil
 	})
 	if err != nil {
@@ -117,7 +139,13 @@ func (s *Service) HeartbeatWithDeviceID(ctx context.Context, serverID uuid.UUID,
 	if enrolled {
 		s.logger().Info("device enrolled", "rustdesk_id", hb.ID)
 	}
+	if pruneDeviceID != uuid.Nil {
+		s.mu.Lock()
+		delete(s.sysinfo, pruneDeviceID)
+		s.mu.Unlock()
+	}
 	if trusted {
+		resp.Sysinfo = s.shouldAskSysinfo(deviceID, hasSysinfo, s.now())
 		s.Beats.Beat(hb.ID, hb.Conns)
 	}
 	return resp, deviceID, nil
@@ -136,12 +164,14 @@ func (s *Service) Sysinfo(ctx context.Context, serverID uuid.UUID, si wire.Sysin
 		return fmt.Errorf("devices: encode presets: %w", err)
 	}
 	var enrolled bool
+	var trustedID uuid.UUID
 	err = store.Tx(ctx, s.Pool, func(q *db.Queries) error {
 		d, ok, newlyEnrolled, err := s.identify(ctx, q, serverID, si.ID, si.UUID, ip)
 		if err != nil || !ok {
 			return err
 		}
 		enrolled = newlyEnrolled
+		trustedID = d.ID
 		if _, err := q.StoreDeviceSysinfo(ctx, db.StoreDeviceSysinfoParams{
 			ID: d.ID, UUID: si.UUID,
 			Hostname: si.Hostname, OS: si.OS, CPU: si.CPU, Memory: si.Memory,
@@ -157,7 +187,50 @@ func (s *Service) Sysinfo(ctx context.Context, serverID uuid.UUID, si wire.Sysin
 	if enrolled {
 		s.logger().Info("device enrolled", "rustdesk_id", si.ID)
 	}
+	if trustedID != uuid.Nil {
+		s.mu.Lock()
+		if s.sysinfo == nil {
+			s.sysinfo = make(map[uuid.UUID]sysinfoTimes)
+		}
+		times := s.sysinfo[trustedID]
+		times.lastReceived, times.lastAsked = s.now(), time.Time{}
+		s.sysinfo[trustedID] = times
+		s.mu.Unlock()
+	}
 	return nil
+}
+
+func (s *Service) shouldAskSysinfo(id uuid.UUID, hasSysinfo bool, now time.Time) bool {
+	if !hasSysinfo {
+		return true
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.sysinfo == nil {
+		s.sysinfo = make(map[uuid.UUID]sysinfoTimes)
+	}
+	if s.lastSysinfoSweep.IsZero() || now.Sub(s.lastSysinfoSweep) >= sysinfoSweepInterval {
+		for deviceID, times := range s.sysinfo {
+			last := times.lastReceived
+			if times.lastAsked.After(last) {
+				last = times.lastAsked
+			}
+			if !last.IsZero() && now.Sub(last) > sysinfoStateMaxAge {
+				delete(s.sysinfo, deviceID)
+			}
+		}
+		s.lastSysinfoSweep = now
+	}
+	times := s.sysinfo[id]
+	if !times.lastReceived.IsZero() && now.Sub(times.lastReceived) < sysinfoRefreshInterval {
+		return false
+	}
+	if !times.lastAsked.IsZero() && now.Sub(times.lastAsked) < sysinfoAskCooldown {
+		return false
+	}
+	times.lastAsked = now
+	s.sysinfo[id] = times
+	return true
 }
 
 // identify finds the device a request comes from, enrolling it when unknown.

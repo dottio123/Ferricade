@@ -824,6 +824,9 @@ SET hostname = $1, os = $2, cpu = $3,
     memory = $4, client_version = $5,
     username = $6, presets = $7, updated_at = now()
 WHERE id = $8 AND uuid = $9 AND state IN ('pending', 'approved')
+  AND (hostname, os, cpu, memory, client_version, username, presets)
+      IS DISTINCT FROM ($1, $2, $3, $4,
+                        $5, $6, $7)
 `
 
 type StoreDeviceSysinfoParams struct {

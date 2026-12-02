@@ -203,6 +203,44 @@ func TestSysinfoFirstAlsoEnrolls(t *testing.T) {
 	require.Equal(t, wire.HeartbeatResponse{}, f.heartbeat(t, "111", uuidA))
 }
 
+func TestSysinfoRefreshTiming(t *testing.T) {
+	f := newFixture(t, 500)
+	f.sysinfo(t, wire.SysinfoRequest{ID: "refresh", UUID: uuidA, Hostname: "desk"})
+	// A fresh Service represents a server restart: request sysinfo once promptly.
+	f.svc = &devices.Service{Pool: f.pool, Beats: f.beats, MaxPending: 500, Now: func() time.Time { return f.now }}
+	require.Equal(t, wire.HeartbeatResponse{Sysinfo: true}, f.heartbeat(t, "refresh", uuidA))
+	require.Equal(t, wire.HeartbeatResponse{}, f.heartbeat(t, "refresh", uuidA))
+	f.now = f.now.Add(3 * time.Minute)
+	require.Equal(t, wire.HeartbeatResponse{Sysinfo: true}, f.heartbeat(t, "refresh", uuidA))
+	require.Equal(t, wire.HeartbeatResponse{}, f.heartbeat(t, "refresh", uuidA))
+
+	f.sysinfo(t, wire.SysinfoRequest{ID: "refresh", UUID: uuidA, Hostname: "desk"})
+	require.Equal(t, wire.HeartbeatResponse{}, f.heartbeat(t, "refresh", uuidA))
+	f.now = f.now.Add(15 * time.Minute)
+	require.Equal(t, wire.HeartbeatResponse{Sysinfo: true}, f.heartbeat(t, "refresh", uuidA))
+	require.Equal(t, wire.HeartbeatResponse{}, f.heartbeat(t, "refresh", uuidA))
+}
+
+func TestIdenticalSysinfoDoesNotUpdateDevice(t *testing.T) {
+	f := newFixture(t, 500)
+	si := wire.SysinfoRequest{ID: "unchanged", UUID: uuidA, Hostname: "desk", OS: "Linux", Username: "alice"}
+	f.sysinfo(t, si)
+	before := f.device(t, si.ID).UpdatedAt
+	f.now = f.now.Add(2 * time.Minute)
+	f.sysinfo(t, si)
+	after := f.device(t, si.ID).UpdatedAt
+	require.Equal(t, before, after, "identical fields do not fire an update")
+	require.Equal(t, wire.HeartbeatResponse{}, f.heartbeat(t, si.ID, uuidA), "identical sysinfo resets refresh timer")
+	f.now = f.now.Add(15 * time.Minute)
+	require.Equal(t, wire.HeartbeatResponse{Sysinfo: true}, f.heartbeat(t, si.ID, uuidA))
+
+	before = f.device(t, si.ID).UpdatedAt
+	f.sysinfo(t, wire.SysinfoRequest{ID: si.ID, UUID: uuidA, Hostname: "desk", OS: "Linux", Username: "bob"})
+	d := f.device(t, si.ID)
+	require.Equal(t, "bob", d.Username)
+	require.NotEqual(t, before, d.UpdatedAt, "changed username advances updated_at")
+}
+
 func TestKnownDeviceStoresSysinfo(t *testing.T) {
 	f := newFixture(t, 500)
 	require.Equal(t, wire.HeartbeatResponse{Sysinfo: true}, f.heartbeat(t, "222", uuidA))

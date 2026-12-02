@@ -38,15 +38,138 @@
     box-shadow 180ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* FMark & Wordmark F are pixel-locked to exact same (x=1rem, y=header_mid - 72.5/219 * 1.5rem) */
+.sidebar-fmark {
+  position: absolute;
+  left: 1rem;
+  top: calc(50% - 1.5rem * 72.5 / 219);
+  height: calc(1.5rem * 180.07 / 219);
+  width: auto;
+  pointer-events: none;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 90ms ease-out 0ms,
+    visibility 0s linear 0ms;
+}
+
+.sidebar-fmark-collapsed {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 70ms ease-out 40ms,
+    visibility 0s linear 110ms;
+}
+
+.sidebar-wordmark {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 1.5rem;
+  width: auto;
+  pointer-events: none;
+  opacity: 1;
+  visibility: visible;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 43.478%,
+    transparent 56.522%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(90deg, #000 0%, #000 43.478%, transparent 56.522%, transparent 100%);
+  -webkit-mask-size: 230% 100%;
+  mask-size: 230% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0% 0;
+  mask-position: 0% 0;
+  transition:
+    opacity 150ms cubic-bezier(0.16, 1, 0.3, 1) 0ms,
+    -webkit-mask-position 150ms cubic-bezier(0.16, 1, 0.3, 1) 0ms,
+    mask-position 150ms cubic-bezier(0.16, 1, 0.3, 1) 0ms,
+    visibility 0s linear 0ms;
+}
+
+.sidebar-wordmark-collapsed {
+  opacity: 0;
+  visibility: hidden;
+  -webkit-mask-position: 100% 0;
+  mask-position: 100% 0;
+  transition:
+    opacity 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    -webkit-mask-position 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    mask-position 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    visibility 0s linear 110ms;
+}
+
+[data-sidebar-row='0'] {
+  --sb-row: 0;
+}
+[data-sidebar-row='1'] {
+  --sb-row: 1;
+}
+[data-sidebar-row='2'] {
+  --sb-row: 2;
+}
+[data-sidebar-row='3'] {
+  --sb-row: 3;
+}
+[data-sidebar-row='4'] {
+  --sb-row: 4;
+}
+[data-sidebar-row='5'] {
+  --sb-row: 5;
+}
+[data-sidebar-row='6'] {
+  --sb-row: 6;
+}
+[data-sidebar-row='7'] {
+  --sb-row: 7;
+}
+[data-sidebar-row='8'] {
+  --sb-row: 8;
+}
+[data-sidebar-row='9'] {
+  --sb-row: 9;
+}
+
 .sidebar-label {
   opacity: 1;
-  transition: opacity 145ms ease-out 95ms;
+  transform: translateX(0);
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 43.478%,
+    transparent 56.522%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(90deg, #000 0%, #000 43.478%, transparent 56.522%, transparent 100%);
+  -webkit-mask-size: 230% 100%;
+  mask-size: 230% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0% 0;
+  mask-position: 0% 0;
+  transition:
+    opacity 135ms cubic-bezier(0.22, 1, 0.36, 1) calc(55ms + var(--sb-row, 0) * 25ms),
+    transform 135ms cubic-bezier(0.22, 1, 0.36, 1) calc(55ms + var(--sb-row, 0) * 25ms),
+    -webkit-mask-position 135ms cubic-bezier(0.22, 1, 0.36, 1) calc(55ms + var(--sb-row, 0) * 25ms),
+    mask-position 135ms cubic-bezier(0.22, 1, 0.36, 1) calc(55ms + var(--sb-row, 0) * 25ms);
 }
 
 .sidebar-label-collapsed {
   opacity: 0;
+  transform: translateX(-6px);
+  -webkit-mask-position: 100% 0;
+  mask-position: 100% 0;
   pointer-events: none;
-  transition: opacity 85ms ease-out 0ms;
+  transition:
+    opacity 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    transform 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    -webkit-mask-position 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    mask-position 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
 }
 
 .sidebar-reveal {
@@ -57,23 +180,31 @@
   }
 }
 
-.sidebar-mark-enter {
-  transition: opacity 120ms ease-out;
-
-  @starting-style {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sidebar-aside,
   .sidebar-panel,
   .sidebar-panel[data-sidebar-state='collapsed'],
+  .sidebar-fmark,
+  .sidebar-fmark-collapsed,
+  .sidebar-wordmark,
+  .sidebar-wordmark-collapsed,
   .sidebar-label,
   .sidebar-label-collapsed,
-  .sidebar-reveal,
-  .sidebar-mark-enter {
+  .sidebar-reveal {
     transition: none;
+  }
+
+  .sidebar-wordmark,
+  .sidebar-wordmark-collapsed,
+  .sidebar-label,
+  .sidebar-label-collapsed {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .sidebar-label,
+  .sidebar-label-collapsed {
+    transform: none;
   }
 }
 

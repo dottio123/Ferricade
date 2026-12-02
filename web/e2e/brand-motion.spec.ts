@@ -1,50 +1,42 @@
 import { AUTH_ME_401, expect, test } from './support/test'
 
-test.describe('Ferricade brand motion (intro & loader)', () => {
+test.describe('Ferricade brand motion (sign-in intro, loader & sidebar reveal)', () => {
   test.use({ allowConsoleErrors: [AUTH_ME_401] })
 
-  test('plays intro once after sign-in, then shows dashboard; reload skips intro', async ({
+  test('sign-in header plays inline intro at 1.2x speed while form stays interactive, with no post-sign-in overlay', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/sign-in?mock-session=optional')
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible()
 
-    await page.getByLabel('Username').fill('alex')
-    await page.getByLabel('Password').fill('correct horse battery')
-    await page.getByRole('button', { name: 'Sign in' }).click()
-
     const intro = page.locator('[data-slot="brand-intro"]')
     await expect(intro).toBeVisible()
+    await expect(intro).toHaveAttribute('data-motion', 'animated')
     await expect(intro.getByRole('img', { name: 'Ferricade' })).toBeVisible()
 
-    // Intro settles and exits on its own (~5.1s), leaving the dashboard visible.
-    await expect(intro).toHaveCount(0, { timeout: 10_000 })
-    await expect(page.getByRole('heading', { level: 1, name: 'Command Center' })).toBeVisible()
+    const timing = await intro.evaluate((root) => {
+      const ring = root.querySelector('.fi-ring')
+      const body = root.querySelector('.fi-body')
+      return {
+        ringDuration: ring ? getComputedStyle(ring).animationDuration : null,
+        bodyDuration: body ? getComputedStyle(body).animationDuration : null,
+      }
+    })
+    expect(timing.ringDuration).toBe('1.08s')
+    expect(timing.bodyDuration).toBe('0.75s')
 
-    // Reloading must not replay the intro.
-    await page.reload()
-    await expect(page.getByRole('heading', { level: 1, name: 'Command Center' })).toBeVisible()
-    await expect(intro).toHaveCount(0)
-  })
-
-  test('click or key skips intro and leaves focus where it would be without intro', async ({
-    page,
-  }) => {
-    await page.goto('/sign-in?mock-session=optional')
+    // Typing works immediately without waiting for the intro to finish.
     await page.getByLabel('Username').fill('alex')
     await page.getByLabel('Password').fill('correct horse battery')
     await page.getByRole('button', { name: 'Sign in' }).click()
 
-    const intro = page.locator('[data-slot="brand-intro"]')
-    await expect(intro).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(intro).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1, name: 'Command Center' })).toBeVisible()
+    await expect(page.locator('[data-slot="brand-intro"]')).toHaveCount(0)
 
-    const activeTag = await page.evaluate(() => document.activeElement?.tagName)
-    expect(activeTag).toBe('BODY')
-    await page.keyboard.press('Tab')
-    await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: 'Command Center' })).toBeVisible()
+    await expect(page.locator('[data-slot="brand-intro"]')).toHaveCount(0)
   })
 
   test('loader ink differs between Ferricade and Ocean while rust stays identical', async ({
@@ -65,7 +57,7 @@ test.describe('Ferricade brand motion (intro & loader)', () => {
       const status = page.getByRole('status', { name: 'Loading' })
       await expect(status).toBeVisible()
 
-      const colors = await status.evaluate((el) => {
+      return status.evaluate((el) => {
         const ink = el.querySelector('.fx-ink')
         const rim = el.querySelector('.r-rim')
         const face = el.querySelector('.r-face')
@@ -75,8 +67,6 @@ test.describe('Ferricade brand motion (intro & loader)', () => {
           face: face ? getComputedStyle(face).fill : '',
         }
       })
-
-      return colors
     }
 
     const ferricadeLight = await readLoaderColors('ferricade', 'light')
@@ -94,30 +84,78 @@ test.describe('Ferricade brand motion (intro & loader)', () => {
     expect(ferricadeDark.rim).toBe('rgb(132, 50, 16)') // #843210
   })
 
-  test('prefers-reduced-motion drops rings and uses static fade on intro', async ({ page }) => {
+  test('prefers-reduced-motion shows settled rust wordmark immediately on sign-in', async ({
+    page,
+  }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/sign-in?mock-session=optional')
-    await page.getByLabel('Username').fill('alex')
-    await page.getByLabel('Password').fill('correct horse battery')
-    await page.getByRole('button', { name: 'Sign in' }).click()
 
     const intro = page.locator('[data-slot="brand-intro"]')
-    await intro.waitFor({ state: 'visible' })
-    const styles = await intro.evaluate((root) => {
-      const ring = root.querySelector('.fx-ring')
-      const fGroup = root.querySelector('.fi-f')
+    await expect(intro).toBeVisible()
+    await expect(intro).toHaveAttribute('data-motion', 'reduced')
+
+    const wordmark = intro.locator('[data-brand-logo="wordmark"]')
+    await expect(wordmark).toBeVisible()
+    await expect(wordmark).toHaveAttribute('data-brand-variant', 'rust')
+    await expect(intro.locator('.fx-ring')).toHaveCount(0)
+    await expect(intro.locator('.fi-rip')).toHaveCount(0)
+  })
+
+  test('navpanel anchors F mark, sweeps wordmark and staggered nav labels with feathered mask, and retracts on close', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.addInitScript(() => {
+      localStorage.setItem('ferricade.sidebar.pinned', 'false')
+    })
+    await page.mouse.move(500, 500)
+    await page.goto('/devices')
+    await expect(page.getByRole('heading', { level: 1, name: 'Devices' })).toBeVisible()
+
+    const header = page.locator('[data-slot="sidebar-header"]')
+    const fMark = header.locator('[data-brand-logo="f-mark"]')
+    const wordmark = header.locator('[data-brand-logo="wordmark"]')
+
+    await expect(fMark).toBeVisible()
+    await expect(wordmark).toBeHidden()
+    const collapsedBox = await fMark.boundingBox()
+    expect(collapsedBox).not.toBeNull()
+
+    // Expand sidebar by hovering
+    await page.locator('aside').hover()
+    await expect(wordmark).toBeVisible({ timeout: 1000 })
+    await expect(fMark).toBeHidden()
+
+    const expandedBox = await wordmark.boundingBox()
+    expect(expandedBox).not.toBeNull()
+    expect(Math.abs(expandedBox!.x - collapsedBox!.x)).toBeLessThanOrEqual(1)
+
+    const revealMeta = await page.locator('aside').evaluate((aside) => {
+      const wm = aside.querySelector('.sidebar-wordmark') as HTMLElement | null
+      const row0 = aside.querySelector(
+        '[data-sidebar-row="0"] .sidebar-label',
+      ) as HTMLElement | null
+      const row1 = aside.querySelector(
+        '[data-sidebar-row="1"] .sidebar-label',
+      ) as HTMLElement | null
       return {
-        isConnected: root.isConnected,
-        ringDisplay: ring ? getComputedStyle(ring).display : null,
-        animName: fGroup ? getComputedStyle(fGroup).animationName : null,
-        animDuration: fGroup ? getComputedStyle(fGroup).animationDuration : null,
+        wmMask: wm ? getComputedStyle(wm).maskImage : '',
+        row0Mask: row0 ? getComputedStyle(row0).maskImage : '',
+        row0Delay: row0 ? parseFloat(getComputedStyle(row0).transitionDelay) : -1,
+        row1Delay: row1 ? parseFloat(getComputedStyle(row1).transitionDelay) : -1,
       }
     })
-    expect(styles.isConnected).toBe(true)
-    expect(styles.ringDisplay).toBe('none')
-    expect(styles.animName).toBe('fx-in')
-    expect(styles.animDuration).toBe('0.6s')
+    expect(revealMeta.wmMask).toContain('linear-gradient')
+    expect(revealMeta.row0Mask).toContain('linear-gradient')
+    expect(revealMeta.row1Delay - revealMeta.row0Delay).toBeCloseTo(0.025, 3)
 
-    await expect(intro).toHaveCount(0, { timeout: 5_000 })
+    // Collapse sidebar by moving pointer away
+    await page.mouse.move(500, 500)
+    await expect(fMark).toBeVisible({ timeout: 1500 })
+    await expect(wordmark).toBeHidden({ timeout: 1500 })
+    const recollapsedBox = await fMark.boundingBox()
+    expect(recollapsedBox).not.toBeNull()
+    expect(Math.abs(recollapsedBox!.x - collapsedBox!.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(recollapsedBox!.y - collapsedBox!.y)).toBeLessThanOrEqual(1)
   })
 })

@@ -3,7 +3,6 @@ import { useEffect, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '../../api/client'
 import { getAuthErrorMessage, useBusyRetry } from '../../auth/messages'
-import { clearIntroFlag, setIntroFlag } from '../../auth/intro-flag'
 import { leaveSignInWhenSignedIn, validateNextSearch } from '../../auth/guard'
 import { signInShown } from '../../auth/unauthorized'
 import { useSignIn } from '../../auth/signIn'
@@ -11,7 +10,7 @@ import { usePlainHttp } from '../../auth/session'
 import { safeNext } from '../../auth/next'
 import { queryKeys } from '../../lib/queryKeys'
 import { oidcErrorMessage } from '../../components/auth/oidc-messages'
-import { Wordmark } from '../../components/brand/wordmark'
+import { FerricadeIntro } from '../../components/motion/ferricade-intro'
 import { PLAIN_HTTP_NOTICE } from '../../components/server/plain-http-indicator'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card'
@@ -37,7 +36,6 @@ function SignIn() {
   // the session's cached data only then (src/auth/unauthorized.ts).
   useEffect(() => {
     signInShown()
-    clearIntroFlag()
   }, [])
   const signIn = useSignIn(next)
   const plainHttp = usePlainHttp()
@@ -64,11 +62,9 @@ function SignIn() {
 
   return (
     <main className="flex min-h-screen w-full items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-sm border-border shadow-lg">
+      <Card className="w-full max-w-sm border-border shadow-lg overflow-hidden">
         <CardHeader className="pb-4 text-center">
-          <div className="mb-2 flex justify-center">
-            <Wordmark variant="rust" className="h-9 w-auto max-w-full" />
-          </div>
+          <FerricadeIntro className="mb-2.5" />
           <CardTitle>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">Sign in</h1>
           </CardTitle>
@@ -87,7 +83,6 @@ function SignIn() {
               <a
                 className="flex h-9 w-full items-center justify-center rounded-md border border-input text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 href={`/admin/api/v1/auth/oidc/start?next=${encodeURIComponent(safeNext(next))}`}
-                onClick={() => setIntroFlag()}
               >
                 Sign in with {oidc.data.display_name}
               </a>
