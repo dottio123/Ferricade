@@ -108,14 +108,17 @@ describe('FerricadeIntro', () => {
 })
 
 describe('sidebar reveal CSS', () => {
-  it('defines 30% feathered mask sweep, 25ms/row cascade, anchored F mark, and reduced-motion fallback', () => {
+  it('defines 30% feathered mask sweep, 43.75ms/row cascade (1.75x), centered anchored F mark, and reduced-motion fallback', () => {
     const css = readFileSync(indexCssPath, 'utf-8')
-    expect(css).toMatch(/\.sidebar-fmark\s*\{[\s\S]*left:\s*1rem/)
-    expect(css).toMatch(/\.sidebar-wordmark\s*\{[\s\S]*left:\s*1rem/)
+    // Shared left edge: the collapsed panel's center (2rem) minus half the F mark's width.
+    expect(css).toMatch(/\.sidebar-fmark\s*\{[^}]*left:\s*calc\(2rem - 1\.5rem \* 119\.64 \/ 438\)/)
+    expect(css).toMatch(
+      /\.sidebar-wordmark\s*\{[^}]*left:\s*calc\(2rem - 1\.5rem \* 119\.64 \/ 438\)/,
+    )
     expect(css).toMatch(/43\.478%[\s\S]*56\.522%/)
     expect(css).toMatch(/mask-size:\s*230%\s+100%/)
     expect(css).toMatch(
-      /\.sidebar-label[\s\S]*calc\(55ms\s*\+\s*var\(--sb-row,\s*0\)\s*\*\s*25ms\)/,
+      /\.sidebar-label[\s\S]*calc\(96\.25ms\s*\+\s*var\(--sb-row,\s*0\)\s*\*\s*43\.75ms\)/,
     )
     expect(css).toMatch(/\[data-sidebar-row='0'\]/)
     expect(css).toMatch(/\[data-sidebar-row='9'\]/)

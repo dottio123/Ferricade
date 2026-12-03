@@ -30,7 +30,7 @@ services:
       options: {max-size: "10m", max-file: "3"}
 
   app:
-    image: ghcr.io/dottio123/ferricade:${FERRICADE_VERSION:?set FERRICADE_VERSION to a release tag, e.g. 2.2.1}
+    image: ghcr.io/dottio123/ferricade:${FERRICADE_VERSION:?set FERRICADE_VERSION to a release tag, e.g. 2.2.2}
     command: ["serve"]
     volumes:
       - ./logs:/var/log/ferricade

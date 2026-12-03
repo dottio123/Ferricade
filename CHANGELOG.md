@@ -4,6 +4,13 @@ All notable changes to Ferricade are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Ferricade uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.2] - 2026-12-03
+
+### Changed
+
+- The sidebar expand/collapse reveal is slower so the wordmark sweep is easier to see, and the F mark is centered in the collapsed sidebar.
+- With the sidebar pinned open, the logo reveal plays slowly on page load.
+
 ## [2.2.1] - 2026-12-02
 
 ### Changed

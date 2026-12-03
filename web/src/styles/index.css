@@ -23,25 +23,26 @@
 }
 
 .sidebar-aside {
-  transition: width 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: width 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .sidebar-panel {
   transition:
-    width 240ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1);
+    width 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .sidebar-panel[data-sidebar-state='collapsed'] {
   transition:
-    width 180ms cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 180ms cubic-bezier(0.4, 0, 0.2, 1);
+    width 315ms cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 315ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* FMark & Wordmark F are pixel-locked to exact same (x=1rem, y=header_mid - 72.5/219 * 1.5rem) */
+/* FMark & Wordmark F share one left edge, centering the F in the collapsed 4rem panel; y = header_mid - 72.5/219 * 1.5rem.
+   Durations and delays are the 2.2.1 (t318) reveal scaled by 1.75. */
 .sidebar-fmark {
   position: absolute;
-  left: 1rem;
+  left: calc(2rem - 1.5rem * 119.64 / 438);
   top: calc(50% - 1.5rem * 72.5 / 219);
   height: calc(1.5rem * 180.07 / 219);
   width: auto;
@@ -49,7 +50,7 @@
   opacity: 1;
   visibility: visible;
   transition:
-    opacity 90ms ease-out 0ms,
+    opacity 157.5ms ease-out 0ms,
     visibility 0s linear 0ms;
 }
 
@@ -57,13 +58,13 @@
   opacity: 0;
   visibility: hidden;
   transition:
-    opacity 70ms ease-out 40ms,
-    visibility 0s linear 110ms;
+    opacity 122.5ms ease-out 70ms,
+    visibility 0s linear 192.5ms;
 }
 
 .sidebar-wordmark {
   position: absolute;
-  left: 1rem;
+  left: calc(2rem - 1.5rem * 119.64 / 438);
   top: 50%;
   transform: translateY(-50%);
   height: 1.5rem;
@@ -86,9 +87,9 @@
   -webkit-mask-position: 0% 0;
   mask-position: 0% 0;
   transition:
-    opacity 150ms cubic-bezier(0.16, 1, 0.3, 1) 0ms,
-    -webkit-mask-position 150ms cubic-bezier(0.16, 1, 0.3, 1) 0ms,
-    mask-position 150ms cubic-bezier(0.16, 1, 0.3, 1) 0ms,
+    opacity 262.5ms cubic-bezier(0.16, 1, 0.3, 1) 0ms,
+    -webkit-mask-position 262.5ms cubic-bezier(0.16, 1, 0.3, 1) 0ms,
+    mask-position 262.5ms cubic-bezier(0.16, 1, 0.3, 1) 0ms,
     visibility 0s linear 0ms;
 }
 
@@ -98,10 +99,29 @@
   -webkit-mask-position: 100% 0;
   mask-position: 100% 0;
   transition:
-    opacity 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
-    -webkit-mask-position 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
-    mask-position 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
-    visibility 0s linear 110ms;
+    opacity 192.5ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    -webkit-mask-position 192.5ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    mask-position 192.5ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    visibility 0s linear 192.5ms;
+}
+
+/* Load-only reveal (data-logo-intro, use-sidebar-logo-intro.ts): the expand timings scaled by 2.5.
+   Sine ease-out on the sweep spreads the motion over the whole 656ms (quint-out is 95% done at
+   300ms). Scoped to the expanded-state classes so a collapse mid-reveal keeps its timings. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-logo-intro] .sidebar-fmark-collapsed {
+    transition:
+      opacity 306.25ms ease-out 175ms,
+      visibility 0s linear 481.25ms;
+  }
+
+  [data-logo-intro] .sidebar-wordmark:not(.sidebar-wordmark-collapsed) {
+    transition:
+      opacity 656.25ms cubic-bezier(0.61, 1, 0.88, 1) 0ms,
+      -webkit-mask-position 656.25ms cubic-bezier(0.61, 1, 0.88, 1) 0ms,
+      mask-position 656.25ms cubic-bezier(0.61, 1, 0.88, 1) 0ms,
+      visibility 0s linear 0ms;
+  }
 }
 
 [data-sidebar-row='0'] {
@@ -153,10 +173,11 @@
   -webkit-mask-position: 0% 0;
   mask-position: 0% 0;
   transition:
-    opacity 135ms cubic-bezier(0.22, 1, 0.36, 1) calc(55ms + var(--sb-row, 0) * 25ms),
-    transform 135ms cubic-bezier(0.22, 1, 0.36, 1) calc(55ms + var(--sb-row, 0) * 25ms),
-    -webkit-mask-position 135ms cubic-bezier(0.22, 1, 0.36, 1) calc(55ms + var(--sb-row, 0) * 25ms),
-    mask-position 135ms cubic-bezier(0.22, 1, 0.36, 1) calc(55ms + var(--sb-row, 0) * 25ms);
+    opacity 236.25ms cubic-bezier(0.22, 1, 0.36, 1) calc(96.25ms + var(--sb-row, 0) * 43.75ms),
+    transform 236.25ms cubic-bezier(0.22, 1, 0.36, 1) calc(96.25ms + var(--sb-row, 0) * 43.75ms),
+    -webkit-mask-position 236.25ms cubic-bezier(0.22, 1, 0.36, 1)
+      calc(96.25ms + var(--sb-row, 0) * 43.75ms),
+    mask-position 236.25ms cubic-bezier(0.22, 1, 0.36, 1) calc(96.25ms + var(--sb-row, 0) * 43.75ms);
 }
 
 .sidebar-label-collapsed {
@@ -166,14 +187,14 @@
   mask-position: 100% 0;
   pointer-events: none;
   transition:
-    opacity 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
-    transform 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
-    -webkit-mask-position 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
-    mask-position 110ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+    opacity 192.5ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    transform 192.5ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    -webkit-mask-position 192.5ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    mask-position 192.5ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
 }
 
 .sidebar-reveal {
-  transition: opacity 145ms ease-out 95ms;
+  transition: opacity 253.75ms ease-out 166.25ms;
 
   @starting-style {
     opacity: 0;

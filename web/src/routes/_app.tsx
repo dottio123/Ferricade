@@ -64,6 +64,7 @@ import { PlainHttpIndicator } from '../components/server/plain-http-indicator'
 import { DevicePanel } from '../components/devices/device-panel'
 import { GlobalGroupConflictDialog } from '../components/devices/group-conflict-dialog'
 import { CommandPalette } from '../components/palette/command-palette'
+import { useSidebarLogoIntro } from '../components/motion/use-sidebar-logo-intro'
 import { useThemeSwitch } from '../features/appearance/use-theme-switch'
 import { useRawPreferences } from '../features/dashboard/use-preferences'
 import { UserAvatar } from '../components/user-avatar'
@@ -285,6 +286,8 @@ function AppShell() {
   const [openSidebarTooltip, setOpenSidebarTooltip] = React.useState<string | null>(null)
   const [profileMenuOpen, setProfileMenuOpen] = React.useState(false)
   const collapsed = !pinned && !autoExpanded
+  const logoIntro = useSidebarLogoIntro(pinned)
+  const logoCollapsed = logoIntro.collapsed || collapsed
   const sidebarRef = React.useRef<HTMLElement>(null)
   const sidebarTimer = React.useRef<number | undefined>(undefined)
   const pointerResetTimer = React.useRef<number | undefined>(undefined)
@@ -561,17 +564,19 @@ function AppShell() {
             <div className="flex flex-col flex-1 min-h-0">
               <div
                 data-slot="sidebar-header"
+                data-logo-intro={logoIntro.slow ? '' : undefined}
                 className="relative flex h-[var(--app-header-h,3.5rem)] shrink-0 items-center justify-end border-b border-border px-3 overflow-hidden"
               >
                 <FMark
                   variant="flat"
                   decorative={!collapsed}
-                  className={cn('sidebar-fmark', !collapsed && 'sidebar-fmark-collapsed')}
+                  className={cn('sidebar-fmark', !logoCollapsed && 'sidebar-fmark-collapsed')}
                 />
                 <Wordmark
                   variant="flat"
                   decorative={collapsed}
-                  className={cn('sidebar-wordmark', collapsed && 'sidebar-wordmark-collapsed')}
+                  className={cn('sidebar-wordmark', logoCollapsed && 'sidebar-wordmark-collapsed')}
+                  onTransitionEnd={logoIntro.end}
                 />
                 {!collapsed && (
                   <Tooltip>
